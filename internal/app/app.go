@@ -50,8 +50,9 @@ func New(configPath string, store *state.Store, logger *slog.Logger) *App {
 	}
 }
 
-func (a *App) ConfigPath() string { return a.configPath }
-func (a *App) LogPath() string    { return a.logPath }
+func (a *App) ConfigPath() string  { return a.configPath }
+func (a *App) LogPath() string     { return a.logPath }
+func (a *App) Logger() *slog.Logger { return a.logger }
 
 func (a *App) SetOnUpdate(fn func(Snapshot)) {
 	a.mu.Lock()
@@ -222,16 +223,27 @@ func (a *App) stopEngine() {
 	}
 }
 
-func (a *App) SyncNow(ctx context.Context) {
+// SyncNow triggers a manual sync of all files and returns a channel closed when done.
+func (a *App) SyncNow(ctx context.Context) <-chan struct{} {
+	done := make(chan struct{})
 	a.mu.RLock()
 	eng := a.engine
 	a.mu.RUnlock()
 	if eng == nil {
-		return
+		a.logger.Warn("manual sync skipped: engine not initialized")
+		close(done)
+		return done
 	}
+	a.logger.Info("manual sync requested")
 	go func() {
-		_ = eng.SyncAll(ctx)
+		defer close(done)
+		if err := eng.SyncAllManual(ctx); err != nil {
+			a.logger.Warn("manual sync finished with errors", "err", err)
+		} else {
+			a.logger.Info("manual sync finished")
+		}
 	}()
+	return done
 }
 
 func (a *App) TogglePause() bool {

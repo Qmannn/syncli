@@ -63,13 +63,17 @@ func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
 						p := s.localPath
 						s.mu.RUnlock()
 						if p != "" {
-							_ = open.Dir(p)
+							application.Logger().Info("tray: open file folder", "path", p)
+							if err := open.Dir(p); err != nil {
+								application.Logger().Error("tray: open file folder failed", "path", p, "err", err)
+							}
 						}
 					case <-s.resolveItem.ClickedCh:
 						s.mu.RLock()
 						k := s.key
 						s.mu.RUnlock()
 						if k != "" {
+							application.Logger().Info("tray: resolve conflict clicked", "key", k)
 							application.ResolveConflict(ctx, k)
 						}
 					}
@@ -172,16 +176,33 @@ func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
 					systray.Quit()
 					return
 				case <-configErrItem.ClickedCh:
-					_ = open.File(application.ConfigPath())
+					application.Logger().Info("tray: open config (error item)", "path", application.ConfigPath())
+					if err := open.File(application.ConfigPath()); err != nil {
+						application.Logger().Error("tray: open config failed", "err", err)
+					}
 				case <-syncNowItem.ClickedCh:
-					application.SyncNow(ctx)
+					syncNowItem.Disable()
+					syncNowItem.SetTitle("⟳ Синхронизация...")
+					done := application.SyncNow(ctx)
+					go func() {
+						<-done
+						syncNowItem.SetTitle("↻ Синхронизировать сейчас")
+						syncNowItem.Enable()
+					}()
 				case <-pauseItem.ClickedCh:
 					application.TogglePause()
 				case <-openCfgItem.ClickedCh:
-					_ = open.File(application.ConfigPath())
+					application.Logger().Info("tray: open config", "path", application.ConfigPath())
+					if err := open.File(application.ConfigPath()); err != nil {
+						application.Logger().Error("tray: open config failed", "err", err)
+					}
 				case <-openLogItem.ClickedCh:
-					_ = open.File(application.LogPath())
+					application.Logger().Info("tray: open log", "path", application.LogPath())
+					if err := open.File(application.LogPath()); err != nil {
+						application.Logger().Error("tray: open log failed", "err", err)
+					}
 				case <-quitItem.ClickedCh:
+					application.Logger().Info("tray: quit clicked")
 					cancel()
 					systray.Quit()
 					return
@@ -205,7 +226,7 @@ func formatFileTitle(f syncer.FileStatus) string {
 	case syncer.StatusSynced:
 		badge = "●"
 		if !f.LastSync.IsZero() {
-			detail = fmt.Sprintf("синхронизировано (%s)", f.LastSync.Format("15:04"))
+			detail = fmt.Sprintf("синхронизировано (%s)", f.LastSync.Format("15:04:05"))
 		} else {
 			detail = "синхронизировано"
 		}

@@ -148,12 +148,21 @@ func (e *Engine) Statuses() []FileStatus {
 
 // SyncAll synchronizes every configured file once.
 func (e *Engine) SyncAll(ctx context.Context) error {
+	return e.syncAll(ctx, false)
+}
+
+// SyncAllManual synchronizes every configured file once and logs per-file results even when up to date.
+func (e *Engine) SyncAllManual(ctx context.Context) error {
+	return e.syncAll(ctx, true)
+}
+
+func (e *Engine) syncAll(ctx context.Context, manual bool) error {
 	var errs []error
 	for _, f := range e.cfg.Files {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if err := e.SyncFile(ctx, f, false); err != nil {
+		if err := e.syncFile(ctx, f, false, manual); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", f.Name, err))
 		}
 	}
@@ -164,7 +173,7 @@ func (e *Engine) SyncAll(ctx context.Context) error {
 func (e *Engine) ResolveConflict(ctx context.Context, key string) error {
 	for _, f := range e.cfg.Files {
 		if f.Key() == key {
-			return e.SyncFile(ctx, f, true)
+			return e.syncFile(ctx, f, true, true)
 		}
 	}
 	return fmt.Errorf("unknown file key %q", key)
@@ -300,6 +309,10 @@ func (e *Engine) Run(ctx context.Context) error {
 
 // SyncFile performs a safe 3-way sync for a single file entry.
 func (e *Engine) SyncFile(ctx context.Context, entry config.FileEntry, forceResolveConflict bool) error {
+	return e.syncFile(ctx, entry, forceResolveConflict, false)
+}
+
+func (e *Engine) syncFile(ctx context.Context, entry config.FileEntry, forceResolveConflict, manual bool) error {
 	key := entry.Key()
 	fmu := e.fileMu[key]
 	if fmu == nil {
@@ -421,7 +434,11 @@ func (e *Engine) SyncFile(ctx context.Context, entry config.FileEntry, forceReso
 
 	switch {
 	case !localChanged && !remoteChanged:
-		e.setStatus(key, StatusSynced, "Синхронизировано", "", st.LastSync)
+		now := e.now()
+		if manual {
+			e.logger.Info("file is up to date", "file", entry.Name, "etag", meta.ETag)
+		}
+		e.setStatus(key, StatusSynced, "Синхронизировано", "", now)
 		return nil
 
 	case localChanged && !remoteChanged:
