@@ -16,6 +16,8 @@
 
 ### 1. Установка
 
+> **Go на целевой машине не нужен:** `syncli` собирается в один статический бинарник без внешних зависимостей. Можно собрать бинарники под Windows и Linux на одной машине (`.\scripts\build.ps1`) и просто перенести готовый файл на другой компьютер. Если нужно собрать прямо на машине без Go — см. раздел [Сборка из исходников](#сборка-из-исходников).
+
 #### Windows
 Скопируйте оба файла из папки `dist/` в удобный постоянный каталог (например, `C:\Tools\syncli\`):
 - `syncli.exe` — консольная версия для команд `init`, `check`, `sync`, `autostart`.
@@ -136,7 +138,58 @@ syncli --config "D:\my\config.yaml" autostart enable
 
 ## Сборка из исходников
 
-Требуется Go 1.22+. Сборка для обеих ОС прямо из Windows (`CGO_ENABLED=0`):
+Если вы запускаете уже собранный бинарник из `dist/`, устанавливать Go **не нужно**. Go требуется только для сборки из исходников (актуальная версия с [go.dev/dl](https://go.dev/dl/)).
+
+### Если на машине нет Go
+
+#### Windows
+
+**Вариант 1 — через `winget` (потребует UAC / права администратора):**
+```powershell
+winget install --id GoLang.Go --exact
+```
+После установки откройте новое окно терминала и проверьте `go version`.
+
+**Вариант 2 — без прав администратора (портативный архив в `%LOCALAPPDATA%\Programs\go`):**
+```powershell
+$rel = (Invoke-RestMethod 'https://go.dev/dl/?mode=json')[0]
+$f = $rel.files | Where-Object { $_.os -eq 'windows' -and $_.arch -eq 'amd64' -and $_.kind -eq 'archive' } | Select-Object -First 1
+$zip = Join-Path $env:TEMP $f.filename
+Invoke-WebRequest "https://go.dev/dl/$($f.filename)" -OutFile $zip
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Programs" | Out-Null
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\go" -ErrorAction SilentlyContinue
+Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs" -Force
+Remove-Item $zip
+$goBin = "$env:LOCALAPPDATA\Programs\go\bin"
+[Environment]::SetEnvironmentVariable('Path', "$([Environment]::GetEnvironmentVariable('Path','User'));$goBin", 'User')
+$env:Path = "$goBin;$env:Path"
+go version
+```
+
+#### Linux / Kubuntu
+
+В репозиториях `apt` часто лежит устаревшая версия Go, поэтому лучше поставить свежий официальный архив (права `sudo` не требуются):
+
+```bash
+GO_VER=$(curl -s 'https://go.dev/VERSION?m=text' | head -n1)
+curl -fLO "https://go.dev/dl/${GO_VER}.linux-amd64.tar.gz"
+rm -rf ~/.local/go
+mkdir -p ~/.local
+tar -C ~/.local -xzf "${GO_VER}.linux-amd64.tar.gz"
+rm -f "${GO_VER}.linux-amd64.tar.gz"
+
+echo 'export PATH="$HOME/.local/go/bin:$HOME/.local/bin:$PATH"' >> ~/.bashrc
+export PATH="$HOME/.local/go/bin:$HOME/.local/bin:$PATH"
+go version
+```
+
+*(Если используете `zsh` вместо `bash`, добавьте строку `export PATH=...` в `~/.zshrc`.)*
+
+---
+
+### Сборка на Windows (сразу под Windows и Linux)
+
+Скрипт собирает все три бинарника с `CGO_ENABLED=0` прямо из Windows:
 
 ```powershell
 .\scripts\build.ps1
@@ -147,7 +200,21 @@ syncli --config "D:\my\config.yaml" autostart enable
 - `dist/syncliw.exe`
 - `dist/syncli-linux-amd64`
 
-Запуск тестов:
-```powershell
+### Сборка на Linux / Kubuntu
+
+```bash
+mkdir -p ~/.local/bin
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ~/.local/bin/syncli ./cmd/syncli
+```
+
+При желании из Linux точно так же можно кросс-собрать бинарники под Windows:
+```bash
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/syncli.exe ./cmd/syncli
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/syncliw.exe ./cmd/syncli
+```
+
+### Запуск тестов
+
+```bash
 go test -v ./...
 ```
