@@ -1,0 +1,7 @@
+dist/
+*.exe
+*.log
+*.old
+state.json
+syncli.lock
+config.yaml
