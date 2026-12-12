@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>syncli — Настройки</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --ok: #16a34a;
+    --ok-bg: #dcfce7;
+    --warn: #d97706;
+    --warn-bg: #fef3c7;
+    --err: #dc2626;
+    --err-bg: #fee2e2;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #162033;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --ok: #4ade80;
+      --ok-bg: rgba(22, 163, 74, 0.18);
+      --warn: #fbbf24;
+      --warn-bg: rgba(217, 119, 6, 0.2);
+      --err: #f87171;
+      --err-bg: rgba(220, 38, 38, 0.2);
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px 18px 80px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 18px;
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 700; }
+  .subtitle { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 680px) {
+    .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+  label.field span.lbl { font-weight: 500; }
+  input[type="text"], input[type="password"], input[type="number"], select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  .input-row { display: flex; gap: 6px; align-items: center; }
+  .input-row input { flex: 1; min-width: 0; }
+
+  .item-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .item-box:last-child { margin-bottom: 0; }
+  .item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .item-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .item-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 13px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button.danger { color: var(--err); border-color: transparent; background: transparent; padding: 5px 9px; }
+  button.danger:hover:not(:disabled) { background: var(--err-bg); }
+  button.icon-btn { padding: 7px 9px; flex-shrink: 0; }
+
+  .check-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .autostart-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .autostart-meta { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .pill.synced { background: var(--ok-bg); color: var(--ok); }
+  .pill.syncing { background: rgba(59,130,246,0.16); color: var(--accent); }
+  .pill.offline, .pill.idle { background: var(--warn-bg); color: var(--warn); }
+  .pill.conflict, .pill.error { background: var(--err-bg); color: var(--err); }
+
+  .test-result { font-size: 12.5px; }
+  .test-result.ok { color: var(--ok); }
+  .test-result.err { color: var(--err); }
+  .test-result.muted { color: var(--muted); }
+
+  .banner-err {
+    background: var(--err-bg);
+    color: var(--err);
+    border: 1px solid var(--err);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    display: none;
+  }
+  .empty { font-size: 13px; color: var(--muted); padding: 10px 0; }
+
+  .toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    padding: 11px 16px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.ok { background: #15803d; color: #fff; }
+  .toast.err { background: #b91c1c; color: #fff; }
+
+  .dirty-dot {
+    font-size: 12px;
+    color: var(--warn);
+    font-weight: 500;
+    display: none;
+  }
+  .dirty-dot.show { display: inline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <h1>syncli — Настройки</h1>
+        <div class="subtitle" id="configPath">Загрузка...</div>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="dirty-dot" id="dirtyDot">● Есть несохранённые изменения</span>
+      <button id="btnSyncNow" type="button">↻ Синхронизировать</button>
+      <button id="btnSave" type="button" class="primary">Сохранить (Ctrl+S)</button>
+    </div>
+  </header>
+
+  <div class="banner-err" id="configBanner"></div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Общие параметры</h2>
+    </div>
+    <div class="grid-3">
+      <label class="field">
+        <span class="lbl">Интервал опроса NAS (poll_interval)</span>
+        <input type="text" id="pollInterval" placeholder="60s">
+      </label>
+      <label class="field">
+        <span class="lbl">Задержка после сохранения (debounce)</span>
+        <input type="text" id="debounce" placeholder="2s">
+      </label>
+      <label class="field">
+        <span class="lbl">Локальных бэкапов на файл (0 = выкл)</span>
+        <input type="number" id="backupsKeep" min="0" max="100" step="1">
+      </label>
+    </div>
+
+    <div class="autostart-row">
+      <div>
+        <label class="check-row">
+          <input type="checkbox" id="autostartToggle">
+          <strong>Запускать syncli автоматически при входе в систему</strong>
+        </label>
+        <div class="autostart-meta" id="autostartDetail"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>WebDAV-серверы (Remotes)</h2>
+      <button id="btnAddRemote" type="button">+ Добавить сервер</button>
+    </div>
+    <div id="remotesList"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Синхронизируемые файлы</h2>
+      <button id="btnAddFile" type="button">+ Добавить файл</button>
+    </div>
+    <div id="filesList"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const token = new URLSearchParams(location.search).get('token') || '';
+  const state = {
+    pollInterval: '60s',
+    debounce: '2s',
+    backupsKeep: 5,
+    remotes: [],
+    files: [],
+    statuses: [],
+    dirty: false,
+  };
+
+  const $ = (id) => document.getElementById(id);
+  let toastTimer = null;
+
+  function showToast(text, kind = 'ok') {
+    const el = $('toast');
+    el.textContent = text;
+    el.className = 'toast show ' + kind;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  function setDirty(v) {
+    state.dirty = v;
+    $('dirtyDot').classList.toggle('show', v);
+  }
+
+  async function api(path, opts = {}) {
+    const headers = Object.assign({ 'X-Syncli-Token': token }, opts.headers || {});
+    if (opts.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    const resp = await fetch(path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.error || ('HTTP ' + resp.status));
+    }
+    return data;
+  }
+
+  function escapeAttr(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function findStatus(file) {
+    const lp = (file.local_path || '').toLowerCase();
+    return state.statuses.find(s =>
+      (s.local_path && s.local_path.toLowerCase() === lp) ||
+      (s.name && s.name === file.name)
+    );
+  }
+
+  function statusBadgeHTML(st) {
+    if (!st) return '';
+    const labels = {
+      synced: st.last_sync ? `синхронизировано (${st.last_sync})` : 'синхронизировано',
+      syncing: 'синхронизация...',
+      offline: 'нет связи с NAS',
+      conflict: 'КОНФЛИКТ',
+      error: 'ошибка',
+      idle: 'ожидание',
+    };
+    const txt = labels[st.kind] || st.kind;
+    return `<span class="pill ${escapeAttr(st.kind)}" title="${escapeAttr(st.message || '')}">${escapeAttr(txt)}</span>`;
+  }
+
+  function renderRemotes() {
+    const root = $('remotesList');
+    if (state.remotes.length === 0) {
+      root.innerHTML = '<div class="empty">Пока нет ни одного WebDAV-сервера. Нажмите «+ Добавить сервер».</div>';
+      return;
+    }
+    root.innerHTML = state.remotes.map((r, idx) => `
+      <div class="item-box" data-remote-idx="${idx}">
+        <div class="item-top">
+          <div class="item-title">Сервер: <span>${escapeAttr(r.name || '#' + (idx + 1))}</span></div>
+          <button type="button" class="danger" data-action="del-remote" data-idx="${idx}">Удалить</button>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span class="lbl">Имя (ключ в конфиге)</span>
+            <input type="text" data-field="name" value="${escapeAttr(r.name)}" placeholder="nas">
+          </label>
+          <label class="field">
+            <span class="lbl">URL WebDAV-сервера</span>
+            <input type="text" data-field="url" value="${escapeAttr(r.url)}" placeholder="https://my-nas.synology.me:5006">
+          </label>
+          <label class="field">
+            <span class="lbl">Логин</span>
+            <input type="text" data-field="username" value="${escapeAttr(r.username)}" placeholder="webdav-user">
+          </label>
+          <label class="field">
+            <span class="lbl">Пароль</span>
+            <div class="input-row">
+              <input type="password" data-field="password" value="${escapeAttr(r.password)}" placeholder="••••••••">
+              <button type="button" class="icon-btn" data-action="toggle-pass" title="Показать/скрыть пароль">👁</button>
+            </div>
+          </label>
+        </div>
+        <div class="item-footer">
+          <label class="check-row">
+            <input type="checkbox" data-field="insecure_tls" ${r.insecure_tls ? 'checked' : ''}>
+            <span>Игнорировать ошибки TLS-сертификата (самоподписанный)</span>
+          </label>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="test-result muted" data-role="remote-test"></span>
+            <button type="button" data-action="test-remote" data-idx="${idx}">Проверить подключение</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderFiles() {
+    const root = $('filesList');
+    if (state.files.length === 0) {
+      root.innerHTML = '<div class="empty">Пока нет файлов для синхронизации. Нажмите «+ Добавить файл».</div>';
+      return;
+    }
+    const remoteNames = state.remotes.map(r => r.name).filter(Boolean);
+
+    root.innerHTML = state.files.map((f, idx) => {
+      const st = findStatus(f);
+      const options = [...new Set([...remoteNames, f.remote].filter(Boolean))]
+        .map(n => `<option value="${escapeAttr(n)}" ${n === f.remote ? 'selected' : ''}>${escapeAttr(n)}</option>`)
+        .join('');
+
+      return `
+        <div class="item-box" data-file-idx="${idx}">
+          <div class="item-top">
+            <div class="item-title">
+              <span>${escapeAttr(f.name || 'Файл #' + (idx + 1))}</span>
+              ${statusBadgeHTML(st)}
+            </div>
+            <button type="button" class="danger" data-action="del-file" data-idx="${idx}">Удалить</button>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span class="lbl">Название в трее</span>
+              <input type="text" data-field="name" value="${escapeAttr(f.name)}" placeholder="KeePass">
+            </label>
+            <label class="field">
+              <span class="lbl">WebDAV-сервер (remote)</span>
+              <select data-field="remote">${options || '<option value="">— сначала добавьте сервер —</option>'}</select>
+            </label>
+            <label class="field">
+              <span class="lbl">Путь на NAS (remote_path)</span>
+              <input type="text" data-field="remote_path" value="${escapeAttr(f.remote_path)}" placeholder="/keepass/passwords.kdbx">
+            </label>
+            <label class="field">
+              <span class="lbl">Локальный путь (local_path)</span>
+              <div class="input-row">
+                <input type="text" data-field="local_path" value="${escapeAttr(f.local_path)}" placeholder="D:/Sync/passwords.kdbx">
+                <button type="button" class="icon-btn" data-action="pick-file" data-idx="${idx}">Обзор…</button>
+              </div>
+            </label>
+          </div>
+          <div class="item-footer">
+            <span class="test-result muted" data-role="file-test">${st && st.conflict_file ? 'Конфликтный файл: ' + escapeAttr(st.conflict_file) : ''}</span>
+            <button type="button" data-action="test-file" data-idx="${idx}">Проверить файл</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderAll() {
+    $('pollInterval').value = state.pollInterval;
+    $('debounce').value = state.debounce;
+    $('backupsKeep').value = state.backupsKeep;
+    renderRemotes();
+    renderFiles();
+  }
+
+  async function loadInitial() {
+    try {
+      const data = await api('/api/config');
+      $('configPath').textContent = data.config_path;
+      state.pollInterval = data.poll_interval || '60s';
+      state.debounce = data.debounce || '2s';
+      state.backupsKeep = data.backups_keep ?? 5;
+      state.remotes = data.remotes || [];
+      state.files = data.files || [];
+      state.statuses = data.statuses || [];
+
+      if (data.config_error) {
+        $('configBanner').textContent = 'Ошибка текущей конфигурации: ' + data.config_error;
+        $('configBanner').style.display = 'block';
+      } else {
+        $('configBanner').style.display = 'none';
+      }
+
+      $('autostartToggle').checked = !!data.autostart?.enabled;
+      $('autostartDetail').textContent = data.autostart?.error
+        ? ('Недоступно: ' + data.autostart.error)
+        : (data.autostart?.enabled ? ('Включён: ' + data.autostart.detail) : ('Выключен (' + (data.autostart?.detail || '') + ')'));
+      if (data.autostart?.error) $('autostartToggle').disabled = true;
+
+      renderAll();
+      setDirty(false);
+    } catch (e) {
+      $('configBanner').textContent = 'Не удалось загрузить настройки: ' + e.message;
+      $('configBanner').style.display = 'block';
+    }
+  }
+
+  async function saveConfig() {
+    const btn = $('btnSave');
+    btn.disabled = true;
+    try {
+      const payload = {
+        poll_interval: $('pollInterval').value.trim(),
+        debounce: $('debounce').value.trim(),
+        backups_keep: parseInt($('backupsKeep').value, 10) || 0,
+        remotes: state.remotes,
+        files: state.files,
+      };
+      const res = await api('/api/config', { method: 'PUT', body: payload });
+      state.statuses = res.statuses || state.statuses;
+      $('configBanner').style.display = 'none';
+      setDirty(false);
+      renderFiles();
+      showToast('Настройки сохранены и применены!', 'ok');
+    } catch (e) {
+      $('configBanner').textContent = 'Ошибка сохранения: ' + e.message;
+      $('configBanner').style.display = 'block';
+      showToast(e.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Event delegation for general inputs
+  ['pollInterval', 'debounce', 'backupsKeep'].forEach(id => {
+    $(id).addEventListener('input', () => setDirty(true));
+  });
+
+  $('autostartToggle').addEventListener('change', async (e) => {
+    const cb = e.target;
+    cb.disabled = true;
+    try {
+      const res = await api('/api/autostart', { method: 'POST', body: { enabled: cb.checked } });
+      cb.checked = !!res.enabled;
+      $('autostartDetail').textContent = res.enabled
+        ? ('Включён: ' + res.detail)
+        : ('Выключен (' + res.detail + ')');
+      showToast(res.enabled ? 'Автозапуск включён' : 'Автозапуск выключен', 'ok');
+    } catch (err) {
+      cb.checked = !cb.checked;
+      showToast('Ошибка автозапуска: ' + err.message, 'err');
+    } finally {
+      cb.disabled = false;
+    }
+  });
+
+  // Remotes events
+  $('remotesList').addEventListener('input', (e) => {
+    const box = e.target.closest('[data-remote-idx]');
+    if (!box) return;
+    const idx = Number(box.dataset.remoteIdx);
+    const field = e.target.dataset.field;
+    if (!field) return;
+    const prevName = state.remotes[idx].name;
+    state.remotes[idx][field] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (field === 'name') {
+      box.querySelector('.item-title span').textContent = e.target.value || ('#' + (idx + 1));
+      // Keep file remote references in sync when renaming a remote
+      state.files.forEach(f => { if (f.remote === prevName) f.remote = e.target.value; });
+      renderFiles();
+    }
+    setDirty(true);
+  });
+
+  $('remotesList').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === 'toggle-pass') {
+      const inp = btn.parentElement.querySelector('input');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      return;
+    }
+    const idx = Number(btn.dataset.idx);
+    if (action === 'del-remote') {
+      state.remotes.splice(idx, 1);
+      renderRemotes();
+      renderFiles();
+      setDirty(true);
+      return;
+    }
+    if (action === 'test-remote') {
+      const box = btn.closest('[data-remote-idx]');
+      const out = box.querySelector('[data-role="remote-test"]');
+      btn.disabled = true;
+      out.className = 'test-result muted';
+      out.textContent = 'Проверка...';
+      try {
+        const res = await api('/api/test-remote', { method: 'POST', body: state.remotes[idx] });
+        out.className = 'test-result ' + (res.ok ? 'ok' : 'err');
+        out.textContent = res.ok ? ('✓ ' + res.message) : ('✗ ' + res.error);
+      } catch (err) {
+        out.className = 'test-result err';
+        out.textContent = '✗ ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  });
+
+  // Files events
+  $('filesList').addEventListener('input', (e) => {
+    const box = e.target.closest('[data-file-idx]');
+    if (!box) return;
+    const idx = Number(box.dataset.fileIdx);
+    const field = e.target.dataset.field;
+    if (!field) return;
+    state.files[idx][field] = e.target.value;
+    if (field === 'name') {
+      box.querySelector('.item-title span').textContent = e.target.value || ('Файл #' + (idx + 1));
+    }
+    setDirty(true);
+  });
+
+  $('filesList').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const idx = Number(btn.dataset.idx);
+
+    if (action === 'del-file') {
+      state.files.splice(idx, 1);
+      renderFiles();
+      setDirty(true);
+      return;
+    }
+    if (action === 'pick-file') {
+      btn.disabled = true;
+      try {
+        const res = await api('/api/pick-file', {
+          method: 'POST',
+          body: { current_path: state.files[idx].local_path || '' },
+        });
+        if (res.error) {
+          showToast(res.error, 'err');
+        } else if (!res.canceled && res.path) {
+          state.files[idx].local_path = res.path;
+          renderFiles();
+          setDirty(true);
+        }
+      } catch (err) {
+        showToast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
+    if (action === 'test-file') {
+      const box = btn.closest('[data-file-idx]');
+      const out = box.querySelector('[data-role="file-test"]');
+      const f = state.files[idx];
+      const rem = state.remotes.find(r => r.name === f.remote);
+      if (!rem) {
+        out.className = 'test-result err';
+        out.textContent = '✗ Выберите WebDAV-сервер';
+        return;
+      }
+      btn.disabled = true;
+      out.className = 'test-result muted';
+      out.textContent = 'Проверка...';
+      try {
+        const res = await api('/api/test-file', {
+          method: 'POST',
+          body: { remote: rem, remote_path: f.remote_path, local_path: f.local_path },
+        });
+        out.className = 'test-result ' + (res.ok ? 'ok' : 'err');
+        out.textContent = res.ok ? ('✓ ' + res.message) : ('✗ ' + res.error);
+      } catch (err) {
+        out.className = 'test-result err';
+        out.textContent = '✗ ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  });
+
+  $('btnAddRemote').addEventListener('click', () => {
+    const base = state.remotes.length === 0 ? 'nas' : ('nas' + (state.remotes.length + 1));
+    state.remotes.push({ name: base, url: 'https://', username: '', password: '', insecure_tls: false });
+    renderRemotes();
+    renderFiles();
+    setDirty(true);
+  });
+
+  $('btnAddFile').addEventListener('click', () => {
+    const defaultRemote = state.remotes[0]?.name || '';
+    state.files.push({ name: 'KeePass', remote: defaultRemote, remote_path: '/keepass/passwords.kdbx', local_path: '' });
+    renderFiles();
+    setDirty(true);
+  });
+
+  $('btnSave').addEventListener('click', saveConfig);
+
+  $('btnSyncNow').addEventListener('click', async () => {
+    const btn = $('btnSyncNow');
+    btn.disabled = true;
+    btn.textContent = '⟳ Синхронизация...';
+    try {
+      const res = await api('/api/sync-now', { method: 'POST' });
+      state.statuses = res.statuses || state.statuses;
+      renderFiles();
+      showToast('Синхронизация выполнена', 'ok');
+    } catch (err) {
+      showToast('Ошибка: ' + err.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '↻ Синхронизировать';
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveConfig();
+    }
+  });
+
+  loadInitial();
+})();
+</script>
+</body>
+</html>

@@ -20,6 +20,7 @@ import (
 	"syncli/internal/syncer"
 	"syncli/internal/tray"
 	"syncli/internal/webdav"
+	"syncli/internal/webui"
 )
 
 var version = "0.1.0"
@@ -61,7 +62,7 @@ func main() {
 
 	switch cmd {
 	case "run":
-		os.Exit(runDaemon(configPath, headless))
+		os.Exit(runDaemon(configPath, customConfig, headless))
 	case "init":
 		os.Exit(runInit(configPath))
 	case "check":
@@ -248,7 +249,7 @@ func runAutostart(subArgs []string, configPath string, customConfig bool) int {
 	}
 }
 
-func runDaemon(configPath string, headless bool) int {
+func runDaemon(configPath string, customConfig, headless bool) int {
 	lock, err := app.AcquireLock(config.LockPath(configPath))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Ошибка: %v\n", err)
@@ -281,12 +282,15 @@ func runDaemon(configPath string, headless bool) int {
 		return 0
 	}
 
+	settingsUI := webui.NewManager(application, customConfig)
+	defer settingsUI.Shutdown()
+
 	logger.Info("starting syncli with system tray", "config", configPath, "version", version)
 	go func() {
 		_ = application.Run(ctx)
 	}()
 
-	tray.Run(ctx, cancel, application)
+	tray.Run(ctx, cancel, application, settingsUI)
 	logger.Info("syncli stopped")
 	return 0
 }

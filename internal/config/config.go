@@ -117,6 +117,18 @@ func LockPath(configPath string) string {
 }
 
 func Load(path string) (*Config, error) {
+	cfg, err := LoadRaw(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+// LoadRaw reads and normalizes config.yaml without running Validate (useful for settings UI recovery).
+func LoadRaw(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read config %s: %w", path, err)
@@ -132,6 +144,9 @@ func Load(path string) (*Config, error) {
 	}
 	if cfg.Debounce == 0 {
 		cfg.Debounce = DefaultDebounce
+	}
+	if cfg.Remotes == nil {
+		cfg.Remotes = make(map[string]Remote)
 	}
 
 	for i := range cfg.Files {
@@ -151,10 +166,79 @@ func Load(path string) (*Config, error) {
 		}
 	}
 
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
 	return &cfg, nil
+}
+
+// Save validates cfg and atomically writes it to path in standard config.yaml format.
+func Save(path string, cfg *Config) error {
+	if cfg == nil {
+		return errors.New("config is nil")
+	}
+
+	// Normalize a shallow copy for validation while preserving user-provided local_path formatting where valid.
+	cp := *cfg
+	if cp.PollInterval == 0 {
+		cp.PollInterval = DefaultPollInterval
+	}
+	if cp.Debounce == 0 {
+		cp.Debounce = DefaultDebounce
+	}
+	cp.Files = make([]FileEntry, len(cfg.Files))
+	copy(cp.Files, cfg.Files)
+	for i := range cp.Files {
+		cp.Files[i].Name = strings.TrimSpace(cp.Files[i].Name)
+		cp.Files[i].Remote = strings.TrimSpace(cp.Files[i].Remote)
+		cp.Files[i].RemotePath = strings.TrimSpace(cp.Files[i].RemotePath)
+		cp.Files[i].LocalPath = strings.TrimSpace(cp.Files[i].LocalPath)
+		if cp.Files[i].LocalPath != "" {
+			if expanded, err := expandHome(cp.Files[i].LocalPath); err == nil && expanded != "" {
+				if abs, err := filepath.Abs(expanded); err == nil {
+					cp.Files[i].LocalPath = filepath.Clean(abs)
+				}
+			}
+		}
+		if cp.Files[i].Name == "" && cp.Files[i].LocalPath != "" {
+			cp.Files[i].Name = filepath.Base(cp.Files[i].LocalPath)
+		}
+	}
+
+	if err := cp.Validate(); err != nil {
+		return err
+	}
+
+	// Write original trimmed user paths (so e.g. ~/Sync/... stays readable if desired) with normalized defaults.
+	toWrite := *cfg
+	toWrite.PollInterval = cp.PollInterval
+	toWrite.Debounce = cp.Debounce
+	toWrite.Files = make([]FileEntry, len(cfg.Files))
+	for i, f := range cfg.Files {
+		f.Name = cp.Files[i].Name
+		f.Remote = cp.Files[i].Remote
+		f.RemotePath = cp.Files[i].RemotePath
+		f.LocalPath = strings.TrimSpace(f.LocalPath)
+		toWrite.Files[i] = f
+	}
+
+	body, err := yaml.Marshal(&toWrite)
+	if err != nil {
+		return fmt.Errorf("marshal config yaml: %w", err)
+	}
+
+	header := "# Конфигурация syncli\n# Можно редактировать вручную или через веб-интерфейс «Настройки» в трее.\n\n"
+	content := append([]byte(header), body...)
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("create config dir: %w", err)
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, content, 0o600); err != nil {
+		return fmt.Errorf("write temp config: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("replace config %s: %w", path, err)
+	}
+	return nil
 }
 
 func (c *Config) Validate() error {

@@ -10,6 +10,7 @@ import (
 	"syncli/internal/app"
 	"syncli/internal/open"
 	"syncli/internal/syncer"
+	"syncli/internal/webui"
 )
 
 const maxFileSlots = 16
@@ -28,14 +29,14 @@ type fileSlot struct {
 }
 
 // Run starts the OS system tray loop and blocks until Quit is clicked or ctx is canceled.
-func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
+func Run(ctx context.Context, cancel context.CancelFunc, application *app.App, settingsUI *webui.Manager) {
 	icons := buildIcons()
 
 	onReady := func() {
 		systray.SetIcon(icons.offline)
 		systray.SetTooltip("syncli — запуск...")
 
-		configErrItem := systray.AddMenuItem("⚠ Ошибка конфига — открыть config.yaml", "Открыть config.yaml")
+		configErrItem := systray.AddMenuItem("⚠ Ошибка конфига — открыть настройки", "Открыть настройки syncli")
 		configErrItem.Hide()
 
 		slots := make([]*fileSlot, maxFileSlots)
@@ -85,7 +86,8 @@ func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
 		syncNowItem := systray.AddMenuItem("↻ Синхронизировать сейчас", "Запустить синхронизацию всех файлов")
 		pauseItem := systray.AddMenuItem("⏸ Пауза", "Приостановить фоновую синхронизацию")
 		systray.AddSeparator()
-		openCfgItem := systray.AddMenuItem("⚙ Открыть конфиг", application.ConfigPath())
+		settingsItem := systray.AddMenuItem("⚙ Настройки...", "Открыть страницу настроек в браузере")
+		openCfgItem := systray.AddMenuItem("📝 Открыть config.yaml", application.ConfigPath())
 		openLogItem := systray.AddMenuItem("📄 Открыть лог", application.LogPath())
 		systray.AddSeparator()
 		quitItem := systray.AddMenuItem("✕ Выход", "Завершить syncli")
@@ -104,7 +106,7 @@ func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
 
 			if snap.ConfigErr != "" {
 				if !cfgErrShown {
-					configErrItem.SetTitle("⚠ Ошибка конфига — открыть config.yaml")
+					configErrItem.SetTitle("⚠ Ошибка конфига — открыть настройки")
 					configErrItem.Show()
 					cfgErrShown = true
 				}
@@ -176,8 +178,12 @@ func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
 					systray.Quit()
 					return
 				case <-configErrItem.ClickedCh:
-					application.Logger().Info("tray: open config (error item)", "path", application.ConfigPath())
-					if err := open.File(application.ConfigPath()); err != nil {
+					application.Logger().Info("tray: open settings (config error)")
+					if settingsUI != nil {
+						if err := settingsUI.Open(ctx); err != nil {
+							application.Logger().Error("tray: open settings failed", "err", err)
+						}
+					} else if err := open.File(application.ConfigPath()); err != nil {
 						application.Logger().Error("tray: open config failed", "err", err)
 					}
 				case <-syncNowItem.ClickedCh:
@@ -191,6 +197,13 @@ func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
 					}()
 				case <-pauseItem.ClickedCh:
 					application.TogglePause()
+				case <-settingsItem.ClickedCh:
+					application.Logger().Info("tray: open settings UI")
+					if settingsUI != nil {
+						if err := settingsUI.Open(ctx); err != nil {
+							application.Logger().Error("tray: open settings UI failed", "err", err)
+						}
+					}
 				case <-openCfgItem.ClickedCh:
 					application.Logger().Info("tray: open config", "path", application.ConfigPath())
 					if err := open.File(application.ConfigPath()); err != nil {
@@ -203,6 +216,9 @@ func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
 					}
 				case <-quitItem.ClickedCh:
 					application.Logger().Info("tray: quit clicked")
+					if settingsUI != nil {
+						settingsUI.Shutdown()
+					}
 					cancel()
 					systray.Quit()
 					return
@@ -214,6 +230,9 @@ func Run(ctx context.Context, cancel context.CancelFunc, application *app.App) {
 	}
 
 	onExit := func() {
+		if settingsUI != nil {
+			settingsUI.Shutdown()
+		}
 		cancel()
 	}
 

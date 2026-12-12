@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -32,6 +34,8 @@ type App struct {
 	logger     *slog.Logger
 
 	mu           sync.RWMutex
+	reloadMu     sync.Mutex
+	lastCfgHash  string
 	engine       *syncer.Engine
 	engineCancel context.CancelFunc
 	engineDone   chan struct{}
@@ -153,13 +157,32 @@ func (a *App) Run(ctx context.Context) error {
 	}
 }
 
+// ReloadNow reloads config.yaml immediately (safe to call concurrently with the config watcher).
+func (a *App) ReloadNow(parentCtx context.Context) {
+	a.reload(parentCtx)
+}
+
 func (a *App) reload(parentCtx context.Context) {
+	a.reloadMu.Lock()
+	defer a.reloadMu.Unlock()
+
+	rawBytes, readErr := os.ReadFile(a.configPath)
+	rawHash := ""
+	if readErr == nil {
+		sum := sha256.Sum256(rawBytes)
+		rawHash = hex.EncodeToString(sum[:])
+		if rawHash == a.lastCfgHash && a.engine != nil && a.configErr == "" {
+			return
+		}
+	}
+
 	cfg, err := config.Load(a.configPath)
 	if err != nil {
 		a.logger.Error("config load failed", "path", a.configPath, "err", err)
 		a.mu.Lock()
 		a.configErr = err.Error()
 		a.mu.Unlock()
+		a.lastCfgHash = ""
 		a.emit()
 		return
 	}
@@ -177,6 +200,7 @@ func (a *App) reload(parentCtx context.Context) {
 		a.mu.Lock()
 		a.configErr = err.Error()
 		a.mu.Unlock()
+		a.lastCfgHash = ""
 		a.emit()
 		return
 	}
@@ -192,6 +216,7 @@ func (a *App) reload(parentCtx context.Context) {
 	a.engineDone = done
 	a.configErr = ""
 	a.mu.Unlock()
+	a.lastCfgHash = rawHash
 
 	// Set initial pause state outside a.mu because SetPaused triggers OnStatusChange -> emit().
 	if paused {
